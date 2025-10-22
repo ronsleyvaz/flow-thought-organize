@@ -14,6 +14,7 @@ import TodoListSection from './dashboard/TodoListSection';
 import { AppState, ExtractedItem as ExtractedItemType, TranscriptMetadata } from '@/hooks/useUserAppState';
 import { extractItemsFromText, transcribeAudio } from '@/services/openaiService';
 import { BatchSelectionProvider } from '@/contexts/BatchSelectionContext';
+import { persistExtractionResults } from '@/utils/extractionPipeline';
 
 interface DashboardProps {
   activeCategory?: string;
@@ -99,8 +100,16 @@ const Dashboard = ({
       console.log('Processing text:', text.substring(0, 100) + '...');
       const extractedData = await extractItemsFromText(text, apiKey);
       console.log('Extracted data:', extractedData);
-      
-      await addItemsFromExtractedData(extractedData, fileName, 'text');
+
+      const result = persistExtractionResults({
+        extractedData,
+        fileName,
+        sourceType: 'text',
+        addProcessedTranscript,
+        addExtractedItems,
+      });
+
+      console.log('Persisted extraction results:', result);
     } catch (error) {
       console.error('Error processing with OpenAI:', error);
       alert('Error processing transcript. Please check your API key and try again.');
@@ -128,10 +137,18 @@ const Dashboard = ({
         // Then extract items from the transcribed text
         const extractedData = await extractItemsFromText(transcribedText, apiKey);
         console.log('Extracted data:', extractedData);
-        
-        await addItemsFromExtractedData(extractedData, fileName, 'audio-file');
+
+        const result = persistExtractionResults({
+          extractedData,
+          fileName,
+          sourceType: 'audio-file',
+          addProcessedTranscript,
+          addExtractedItems,
+        });
+
+        console.log('Persisted extraction results:', result);
       } else {
-        alert('No text could be transcribed from the audio file. Please check the audio quality.');
+
       }
       
     } catch (error) {
@@ -189,8 +206,16 @@ const Dashboard = ({
       console.log('Processing transcribed text:', text.substring(0, 100) + '...');
       const extractedData = await extractItemsFromText(text, apiKey);
       console.log('Extracted data:', extractedData);
-      
-      await addItemsFromExtractedData(extractedData, fileName, 'live-recording');
+
+      const result = persistExtractionResults({
+        extractedData,
+        fileName,
+        sourceType: 'live-recording',
+        addProcessedTranscript,
+        addExtractedItems,
+      });
+
+      console.log('Persisted extraction results:', result);
     } catch (error) {
       console.error('Error processing transcribed text with OpenAI:', error);
       alert('Error processing transcribed text. Please check your API key and try again.');
@@ -199,86 +224,6 @@ const Dashboard = ({
     }
   };
 
-  const addItemsFromExtractedData = async (extractedData: any, fileName: string, sourceType: string) => {
-    // Filter contacts to only include those with email or phone
-    const validContacts = (extractedData.contacts || []).filter((contact: any) => {
-      const hasEmail = contact.email && contact.email.trim().length > 0;
-      const hasPhone = contact.phone && contact.phone.trim().length > 0;
-      return hasEmail || hasPhone;
-    });
-
-    console.log('Filtered contacts with contact info:', validContacts);
-
-    // Calculate total items using filtered contacts
-    const totalItems = (extractedData.tasks?.length || 0) + 
-                      (extractedData.events?.length || 0) + 
-                      (extractedData.ideas?.length || 0) + 
-                      validContacts.length;
-    
-    // Add transcript metadata
-    const transcriptId = addProcessedTranscript({
-      name: fileName.replace(/\.[^/.]+$/, ""),
-      duration: sourceType === 'text' ? "N/A" : "Unknown",
-      type: sourceType === 'live-recording' ? 'voice-memo' : 'meeting',
-      extractedItemCount: totalItems,
-      processingConfidence: 85,
-    });
-
-    // Convert extracted data to our format
-    const extractedItemsData = [
-      ...(extractedData.tasks || []).map((task: any) => ({
-        type: 'task' as const,
-        title: task.title,
-        description: task.description,
-        category: 'Business' as const,
-        priority: task.priority,
-        dueDate: task.dueDate,
-        assignee: task.assignee,
-        confidence: 85,
-        approved: false,
-        completed: false,
-        sourceTranscriptId: transcriptId,
-      })),
-      ...(extractedData.events || []).map((event: any) => ({
-        type: 'event' as const,
-        title: event.title,
-        description: event.description,
-        category: 'Business' as const,
-        priority: 'medium' as const,
-        dueDate: event.date,
-        confidence: 85,
-        approved: false,
-        completed: false,
-        sourceTranscriptId: transcriptId,
-      })),
-      ...(extractedData.ideas || []).map((idea: any) => ({
-        type: 'idea' as const,
-        title: idea.title,
-        description: idea.description,
-        category: 'Projects' as const,
-        priority: 'medium' as const,
-        confidence: 85,
-        approved: false,
-        completed: false,
-        sourceTranscriptId: transcriptId,
-      })),
-      // Only add contacts that have email or phone
-      ...validContacts.map((contact: any) => ({
-        type: 'contact' as const,
-        title: contact.name,
-        description: `${contact.role || ''} ${contact.company ? `at ${contact.company}` : ''} ${contact.email || ''} ${contact.phone || ''}`.trim(),
-        category: 'Business' as const,
-        priority: 'low' as const,
-        confidence: 85,
-        approved: false,
-        completed: false,
-        sourceTranscriptId: transcriptId,
-      }))
-    ];
-
-    console.log('Adding extracted items:', extractedItemsData);
-    addExtractedItems(extractedItemsData);
-  };
 
   const recentTranscripts = transcriptMetadata.slice(0, 3).map(metadata => ({
     id: metadata.id,

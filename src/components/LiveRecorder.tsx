@@ -10,8 +10,8 @@ import RecordingControls from './RecordingControls';
 import RecordingStatus from './RecordingStatus';
 
 interface LiveRecorderProps {
-  onRecordingProcessed: (audioBlob: Blob, fileName: string) => void;
-  onTranscribedTextProcessed: (text: string, fileName: string) => void;
+  onRecordingProcessed: (audioBlob: Blob, fileName: string) => Promise<string>;
+  onTranscribedTextProcessed: (text: string, fileName: string) => Promise<number>;
   apiKey?: string;
 }
 
@@ -355,6 +355,7 @@ const LiveRecorder = ({ onRecordingProcessed, onTranscribedTextProcessed, apiKey
   const transcribeRecording = async () => {
     if (!audioBlob) {
       console.error('No audio blob available for transcription');
+      setMicrophoneError('No recording available to transcribe. Please record again.');
       return;
     }
 
@@ -378,29 +379,47 @@ const LiveRecorder = ({ onRecordingProcessed, onTranscribedTextProcessed, apiKey
       
       console.log('Processing recording with filename:', fileName);
       
-      onRecordingProcessed(audioBlob, fileName);
+      const transcription = await onRecordingProcessed(audioBlob, fileName);
+
+      if (transcription && transcription.trim().length > 0) {
+        setTranscriptionResult(transcription);
+      } else {
+        setMicrophoneError('No speech detected in the recording. Please try again.');
+      }
     } catch (error) {
       console.error('Error processing recording:', error);
-      alert(`Failed to process recording: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      currentFileNameRef.current = '';
+      setMicrophoneError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to process recording. Please try again.'
+      );
+    } finally {
       setIsTranscribing(false);
     }
   };
 
-  const processTranscribedText = () => {
-    if (transcribedText.trim()) {
-      onTranscribedTextProcessed(transcribedText, currentFileNameRef.current);
-      setTranscribedText('');
-      setShowTranscript(false);
-      setRecordingTime(0);
-      setHasRecording(false);
-      setAudioBlob(null);
-      if (audioUrlRef.current) {
-        URL.revokeObjectURL(audioUrlRef.current);
-        audioUrlRef.current = null;
-      }
-      if (audioRef.current) {
-        audioRef.current = null;
-      }
+  const processTranscribedText = async () => {
+    const trimmed = transcribedText.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    setIsTranscribing(true);
+
+    try {
+      const fileName = currentFileNameRef.current || `recording-${Date.now()}.webm`;
+      await onTranscribedTextProcessed(trimmed, fileName);
+      discardRecording();
+      currentFileNameRef.current = '';
+      setMicrophoneError(null);
+    } catch (error) {
+      console.error('Error processing transcribed text:', error);
+      setMicrophoneError(
+        error instanceof Error ? error.message : 'Failed to process transcribed text.'
+      );
+    } finally {
+      setIsTranscribing(false);
     }
   };
 
@@ -425,6 +444,7 @@ const LiveRecorder = ({ onRecordingProcessed, onTranscribedTextProcessed, apiKey
     console.log('Setting transcription result:', text.length, 'characters');
     setTranscribedText(text);
     setShowTranscript(true);
+    setMicrophoneError(null);
     setIsTranscribing(false);
   };
 
@@ -525,6 +545,8 @@ const LiveRecorder = ({ onRecordingProcessed, onTranscribedTextProcessed, apiKey
                       setRecordingTime(0);
                       setHasRecording(false);
                       setAudioBlob(null);
+                      currentFileNameRef.current = '';
+                      setMicrophoneError(null);
                       if (audioUrlRef.current) {
                         URL.revokeObjectURL(audioUrlRef.current);
                         audioUrlRef.current = null;
