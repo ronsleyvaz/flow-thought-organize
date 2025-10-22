@@ -41,13 +41,13 @@ const FileUploader = ({ onFileProcessed, onAudioProcessed }: FileUploaderProps) 
         });
         
         if (text) {
-          onFileProcessed(text, file.name);
+          await onFileProcessed(text, file.name);
           setLastProcessed(file.name);
         }
       } else if (file.type.startsWith('audio/')) {
         // Handle audio files
         console.log('Audio file detected, sending for transcription:', file.name);
-        onAudioProcessed(file, file.name);
+        await onAudioProcessed(file, file.name);
         setLastProcessed(file.name);
       }
     } catch (error) {

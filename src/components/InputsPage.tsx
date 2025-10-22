@@ -7,11 +7,11 @@ import { AppState } from '@/hooks/useUserAppState';
 interface InputsPageProps {
   appState: AppState;
   apiKey: string;
-  onTextProcessed: (text: string, fileName: string) => void;
-  onFileProcessed: (text: string, fileName: string) => void;
-  onAudioProcessed: (audioFile: File, fileName: string) => void;
-  onRecordingProcessed: (audioBlob: Blob, fileName: string) => void;
-  onTranscribedTextProcessed: (text: string, fileName: string) => void;
+  onTextProcessed: (text: string, fileName: string) => Promise<number>;
+  onFileProcessed: (text: string, fileName: string) => Promise<number>;
+  onAudioProcessed: (audioFile: File, fileName: string) => Promise<number>;
+  onRecordingProcessed: (audioBlob: Blob, fileName: string) => Promise<string>;
+  onTranscribedTextProcessed: (text: string, fileName: string) => Promise<number>;
   onFirefliesTranscriptProcessed: (extractedData: any, transcriptId: string) => void;
 }
 

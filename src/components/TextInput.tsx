@@ -14,12 +14,20 @@ const TextInput = ({ onTextProcessed }: TextInputProps) => {
   const [inputText, setInputText] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const handleProcess = () => {
-    if (inputText.trim()) {
-      setIsProcessing(true);
-      const fileName = `thoughts-${Date.now()}`;
-      onTextProcessed(inputText, fileName);
+  const handleProcess = async () => {
+    if (!inputText.trim()) {
+      return;
+    }
+
+    setIsProcessing(true);
+    const fileName = `thoughts-${Date.now()}`;
+
+    try {
+      await onTextProcessed(inputText, fileName);
       setInputText('');
+    } catch (error) {
+      console.error('Error processing direct input:', error);
+    } finally {
       setIsProcessing(false);
     }
   };
